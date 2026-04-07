@@ -1,0 +1,56 @@
+{
+  "HR": [
+    {
+      "question": "Tell me about yourself and your overall professional background.",
+      "keywords": ["experience", "background", "skills", "projects", "years", "career"]
+    },
+    {
+      "question": "What are your greatest strengths and how do they help you succeed?",
+      "keywords": ["strength", "lead", "manage", "organize", "problem solving", "communication", "adaptable"]
+    },
+    {
+      "question": "Describe a difficult challenge you faced at work and how you handled it.",
+      "keywords": ["challenge", "problem", "solution", "resolve", "overcome", "success", "learned"]
+    },
+    {
+      "question": "Where do you see yourself in five years?",
+      "keywords": ["grow", "lead", "senior", "learning", "development", "contribute"]
+    }
+  ],
+  "Technical": {
+    "Software Engineer": [
+      {
+        "question": "Explain Object-Oriented Programming and its core principles.",
+        "keywords": ["encapsulation", "inheritance", "polymorphism", "abstraction", "class", "object"]
+      },
+      {
+        "question": "What is the difference between a process and a thread?",
+        "keywords": ["memory", "shared", "execution", "independent", "lightweight", "context"]
+      },
+      {
+        "question": "Can you define what a REST API is and list some common HTTP methods?",
+        "keywords": ["representational", "state", "transfer", "get", "post", "put", "delete", "stateless"]
+      }
+    ],
+    "Data Scientist": [
+      {
+        "question": "Explain the difference between supervised and unsupervised learning.",
+        "keywords": ["labeled", "unlabeled", "regression", "classification", "clustering", "target"]
+      },
+      {
+        "question": "What is overfitting in machine learning and how do you prevent it?",
+        "keywords": ["memorize", "noise", "validation", "regularization", "dropout", "test set"]
+      }
+    ],
+    "Frontend Developer": [
+      {
+        "question": "Explain the CSS Box Model.",
+        "keywords": ["margin", "border", "padding", "content", "width", "height"]
+      },
+      {
+        "question": "What are the key differences between React's State and Props?",
+        "keywords": ["mutable", "immutable", "parent", "internal", "passed", "component"]
+      }
+    ]
+  }
+}

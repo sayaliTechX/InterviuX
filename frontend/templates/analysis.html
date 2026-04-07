@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Interview Analysis - InterviuX</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="dashboard">
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <h2>🤖 InterviuX</h2>
+            <ul>
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/interview">Mock Interviews</a></li>
+                <li><a href="/logout">Logout</a></li>
+            </ul>
+        </div>
+
+        <div class="main">
+            <div class="top">
+                <h2>Interview Feedback Analysis 📊</h2>
+                <a href="/dashboard"><button class="secondary-btn">Return to Dashboard</button></a>
+            </div>
+
+            <div style="display: flex; gap: 30px; margin-top: 20px;">
+                <!-- SUMMARY CARDS -->
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 20px;">
+                    <div class="card" style="width: 100%; border-left: 5px solid #a855f7;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                            <div>
+                                <h3 style="color: #cbd5e1; font-size: 14px;">Overall AI Score</h3>
+                                <p style="font-size: 36px; font-weight: bold; color: white;">{{ interview[3] }}%</p>
+                                <p style="font-size: 12px; color: #94a3b8;">Role: {{ interview[2] }} on {{ interview[4]
+                                    }}</p>
+                            </div>
+                            <div style="text-align: right;">
+                                <h3 style="color: #cbd5e1; font-size: 12px;">Total Duration</h3>
+                                <p style="font-size: 20px; font-weight: bold; color: #a855f7;">{{ interview[8] }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-box" style="padding: 20px; border-radius: 12px; border-left: 5px solid #22c55e;">
+                        <h3 style="margin-bottom: 10px; color: #f8fafc; font-size: 16px;">AI Feedback & Improvement
+                            Suggestions</h3>
+                        <p style="font-size: 14px; color: #e2e8f0; line-height: 1.5;">{{ interview[9] }}</p>
+                    </div>
+
+                    <div class="glass-box" style="padding: 20px; border-radius: 12px;">
+                        <h3 style="margin-bottom: 15px; color: #f8fafc;">Deep Metric Breakdown</h3>
+
+                        <div style="margin-bottom: 15px;">
+                            <div style="display: flex; justify-content: space-between;">
+                                <span>Correctness & Context</span>
+                                <span style="color: #6366f1; font-weight: bold;">{{ interview[6] }}%</span>
+                            </div>
+                            <div
+                                style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; margin-top: 5px;">
+                                <div
+                                    style="background: #6366f1; width: {{ interview[6] }}%; height: 100%; border-radius: 4px;">
+                                </div>
+                            </div>
+                            <p style="font-size: 11px; color: #94a3b8; margin-top: 5px;">How well your speech mapped to
+                                target industry keywords.</p>
+                        </div>
+
+                        <div style="margin-bottom: 15px;">
+                            <div style="display: flex; justify-content: space-between;">
+                                <span>Confidence & Delivery</span>
+                                <span style="color: #ef4444; font-weight: bold;">{{ interview[5] }}%</span>
+                            </div>
+                            <div
+                                style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; margin-top: 5px;">
+                                <div
+                                    style="background: #ef4444; width: {{ interview[5] }}%; height: 100%; border-radius: 4px;">
+                                </div>
+                            </div>
+                            <p style="font-size: 11px; color: #94a3b8; margin-top: 5px;">Based on filler words (um, uh)
+                                and speech fluidity.</p>
+                        </div>
+
+                        <div style="margin-bottom: 15px;">
+                            <div style="display: flex; justify-content: space-between;">
+                                <span>Strategy & Pacing</span>
+                                <span style="color: #22c55e; font-weight: bold;">{{ interview[7] }}%</span>
+                            </div>
+                            <div
+                                style="background: rgba(255,255,255,0.1); height: 8px; border-radius: 4px; margin-top: 5px;">
+                                <div
+                                    style="background: #22c55e; width: {{ interview[7] }}%; height: 100%; border-radius: 4px;">
+                                </div>
+                            </div>
+                            <p style="font-size: 11px; color: #94a3b8; margin-top: 5px;">Ratio of word count and pacing
+                                per question.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RADAR CHART -->
+                <div class="glass-box"
+                    style="flex: 1; padding: 30px; display: flex; justify-content: center; align-items: center; border-radius: 12px;">
+                    <canvas id="analysisChart" width="300" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('analysisChart').getContext('2d');
+        const data = {
+            labels: ['Correctness', 'Confidence', 'Strategy'],
+            datasets: [{
+                label: 'Performance Breakdown',
+                data: [Number("{{ interview[6] }}"), Number("{{ interview[5] }}"), Number("{{ interview[7] }}")],
+                backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                borderColor: '#a855f7',
+                pointBackgroundColor: '#6366f1',
+                borderWidth: 2,
+            }]
+        };
+
+        new Chart(ctx, {
+            type: 'radar',
+            data: data,
+            options: {
+                scales: {
+                    r: {
+                        angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        pointLabels: { color: '#cbd5e1', font: { size: 14, family: 'Poppins' } },
+                        ticks: { display: false, max: 100, min: 0 }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    </script>
+</body>
+
+</html>

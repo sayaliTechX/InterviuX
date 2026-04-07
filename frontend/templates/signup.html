@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Signup - InterviuX</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/frontend/static/style.css">
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Create Account</h2>
+
+        <form action="/register" method="POST">
+            <input type="text" name="name" placeholder="Full Name" required>
+            <input type="email" name="email" placeholder="Email" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button>Sign Up</button>
+        </form>
+
+        <p>Already have an account? <a href="/">Login</a></p>
+    </div>
+
+</body>
+
+</html>

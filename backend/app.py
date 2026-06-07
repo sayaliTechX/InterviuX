@@ -1,32 +1,63 @@
-import os
-import json
-import datetime
+import os       #interact with the operating system (e.g., get environment variables like API keys)
+import json         #work with JSON data (data format for sending/receiving info)
+import time         #work with time (e.g., pause execution, measure time)
+import random       #generate random numbers (e.g., for random questions)
+import datetime     #work with dates and times (e.g., record interview time)
 from flask import Flask, render_template, request, redirect, session, jsonify
-import sqlite3
-import google.generativeai as genai
-from google.api_core.exceptions import ResourceExhausted
-import time
-from dotenv import load_dotenv
+#Flask → main web framework to build the app
+#render_template → load HTML pages
+#request → get user input (form data)
+#redirect → move user to another page
+#session → store user login/session data
+#jsonify → send data in JSON format (API response)
+
+import sqlite3        #work with SQLite database (store user data, interviews)
+from google import genai   #interact with Google Gemini AI (generate questions, analyze answers)
+from dotenv import load_dotenv      #load environment variables from .env file
 
 load_dotenv()
 
 # Configure Gemini
-api_key = os.getenv("GEMINI_API_KEY")
-if api_key:
-    genai.configure(api_key=api_key)
+api_keys = [k.strip() for k in os.getenv("GEMINI_API_KEY", "").split(",") if k.strip()]
+current_key_index = 0
+
+if api_keys:
+    client = genai.Client(api_key=api_keys[current_key_index])
 else:
+    client = None
     print("WARNING: GEMINI_API_KEY not found in .env")
+
+def rotate_api_key():
+    """Switches the genai client to the next available API key."""
+    global current_key_index, client
+    if len(api_keys) > 1:
+        current_key_index = (current_key_index + 1) % len(api_keys)
+        # Re-initialize client with the next key
+        client = genai.Client(api_key=api_keys[current_key_index])
+        print(f"--- API LIMIT HIT: Rotated to Key #{current_key_index + 1} ---")
+        return True
+    return False
+
+# Global question cache to avoid repeated file reads
+QUESTIONS_CACHE = {}
+try:
+    q_path = os.path.join(os.path.dirname(__file__), 'questions.json')
+    if os.path.exists(q_path):
+        with open(q_path, 'r') as f:
+            QUESTIONS_CACHE = json.load(f)
+except Exception as e:
+    print(f"Error loading questions.json: {e}")
 
 base_dir = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
 template_dir = os.path.join(base_dir, 'frontend', 'templates')
 static_dir = os.path.join(base_dir, 'frontend', 'static')
 
-app = Flask(__name__, template_folder=template_dir, static_folder=static_dir, static_url_path='/frontend/static')
-app.secret_key = "secret123"
+app = Flask(__name__, template_folder=template_dir, static_folder=static_dir, static_url_path='/frontend/static') 
+app.secret_key = "secret123" #required for sessions (user login)
 
 # INIT DB
 def init_db():
-    conn = sqlite3.connect('users.db')
+    conn = sqlite3.connect('users.db') 
 
     conn.execute('''CREATE TABLE IF NOT EXISTS users(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62,100 +93,174 @@ def init_db():
 
 init_db()
 
-def call_gemini_with_retry(model, prompt, max_retries=3):
-    """
-    Call Gemini API with exponential backoff for 429 Resource exhausted errors.
-    """
-    for i in range(max_retries):
+# --- Fallback Helper ---
+def get_fallback_question(interview_type, role, history=[]):
+    """Loads a random question from cached questions.json that hasn't been asked yet."""
+    try:
+        data = QUESTIONS_CACHE
+        if not data:
+            return "Can you tell me more about your recent experience?"
+        
+        asked_questions = [msg['text'].lower().strip() for msg in history if msg['role'] == 'bot']
+        
+        if interview_type == 'Technical':
+            role_questions = data.get('Technical', {}).get(role, [])
+            if not role_questions:
+                # Fallback to Software Engineer if specific role not found
+                role_questions = data.get('Technical', {}).get('Software Engineer', [])
+            
+            # Filter out already asked
+            available = [q for q in role_questions if q['question'].lower().strip() not in asked_questions]
+            if not available:
+                return random.choice(role_questions)['question'] if role_questions else "Tell me about a project you worked on."
+            return random.choice(available)['question']
+        else:
+            hr_questions = data.get('HR', [])
+            available = [q for q in hr_questions if q['question'].lower().strip() not in asked_questions]
+            if not available:
+                return random.choice(hr_questions)['question'] if hr_questions else "What are your career goals?"
+            return random.choice(available)['question']
+    except Exception as e:
+        print(f"Error loading fallback questions: {e}")
+        return "Can you tell me more about your recent experience?"
+
+# --- Gemini Retry Helper ---
+def call_gemini_with_retry(prompt, model_id='gemini-2.0-flash', max_retries=3):    
+    """Calls client.models.generate_content with fast exponential backoff and key rotation."""
+    if not client:
+        raise Exception("Gemini client not initialized.")
+
+    for attempt in range(max_retries):
         try:
-            return model.generate_content(prompt)
-        except ResourceExhausted:
-            if i == max_retries - 1:
-                raise
-            wait_time = (2 ** i) + 1
-            print(f"DEBUG: Rate limit exceeded. Retrying in {wait_time}s...")
-            time.sleep(wait_time)
+            response = client.models.generate_content(
+                model=model_id,
+                contents=prompt
+            )
+            return response
         except Exception as e:
-            raise e
-    return None
+            err_str = str(e)
+            if '429' in err_str or 'ResourceExhausted' in err_str:
+                if rotate_api_key():
+                    continue 
+                
+                # Faster wait for real-time interaction
+                wait = (1.5 ** attempt) + random.uniform(0.1, 0.5)
+                print(f"Rate limit hit (attempt {attempt+1}/{max_retries}). Waiting {wait:.1f}s...")
+                time.sleep(wait)
+            else:
+                raise  # Re-raise non-rate-limit errors immediately
+    # If all retries exhausted, raise the last error
+    raise Exception(f"Gemini API rate limit exceeded after {max_retries} retries.")
 
 @app.route('/api/next_question', methods=['POST'])
 def api_next_question():
     data = request.json
     role = data.get('role', 'Software Engineer')
     difficulty = data.get('difficulty', 'Medium')
-    interview_type = data.get('type', 'Technical') # 'Technical' or 'General'
+    interview_type = data.get('type', 'Technical')  # 'Technical' or 'General'
     history = data.get('history', [])  # Array of {role: 'bot'/'user', text: '...'}
-    
-    if not api_key:
+
+    if not api_keys:
         return jsonify({"question": "Error: GEMINI_API_KEY not set. Please set it in .env file."}), 500
 
-    model = genai.GenerativeModel('gemini-3.1-flash-lite-preview')
-    
-    # Simple phase tracking based on user response count
-    user_responses = sum(1 for m in history if m['role'] == 'user')
-    
+    print(f"--- Generating next question [{interview_type} | {difficulty}] ---")
+
+    # Phase calculation: one phase per exchange (question + answer = 1 exchange)
+    num_exchanges = len(history) // 2
+
     if interview_type == 'Technical':
         phases = [
-            "1. Warm-Up (Easy Start): Introduction, tech stack, and background.",
-            "2. Core Knowledge (Basics): Fundamental concepts for the role.",
-            "3. Core Knowledge (Incremental): Concepts, comparisons, and applications.",
-            "4. Project-Based: Explain project, role, challenges, and improvements.",
-            "5. Problem-Solving / Coding: Verbal logic or simple coding questions.",
-            "6. Scenario-Based: production failures, debugging, and real-world thinking.",
-            "7. Advanced / Depth Check: Memory management, internals (if performing well).",
-            "8. Closing: Candidate's questions for the interviewer."
+            ("Warm-Up", "Ask the candidate to briefly introduce themselves from a technical perspective, mention their tech stack, or describe a recent project."),
+            ("Core Knowledge – Basics", "Ask a fundamental concept question relevant to the role (e.g., OOP, data structures, core language features)."),
+            ("Core Knowledge – Concepts", "Ask about a deeper concept: polymorphism, inheritance, memory, or similar. Request an example."),
+            ("Project-Based", "Ask the candidate to explain one of their projects: their role, a key challenge they faced, and how they solved it."),
+            ("Problem-Solving", "Give a short coding or logic question appropriate to the difficulty level (e.g., reverse a string, find duplicates in an array)."),
+            ("Scenario-Based", "Ask a real-world scenario: what would they do if code fails in production, or how they debug a difficult bug."),
+            ("Advanced / Depth Check", "Ask a deeper technical question: memory management, compilation process, or system design — only if difficulty is Medium or Hard."),
+            ("Closing", "Invite the candidate to ask any questions they have for the interviewer.")
         ]
-    else: # General (HR)
+    else:  # General / HR
         phases = [
-            "1. Introduction: Personal background and overview.",
-            "2. Personal Motivation: Why this field/job and career goals.",
-            "3. Strengths & Weaknesses: Self-assessment and improvement areas.",
-            "4. Behavioral (STAR): Challenges faced and teamwork examples.",
-            "5. Situation-Based: Handling disagreements and pressure.",
-            "6. Company Fit: Why we should hire you and what makes you different.",
-            "7. Closing: Future goals and candidate's questions."
+            ("Introduction", "Ask the candidate to tell you about themselves and their background."),
+            ("Personal Motivation", "Ask why they chose this field and what their career goals are."),
+            ("Strengths & Weaknesses", "Ask about their key strengths and one area they are actively improving."),
+            ("Behavioral – STAR", "Ask about a challenge they faced and how they handled it, or a time they worked in a team."),
+            ("Situation-Based", "Ask how they would handle a difficult situation: team disagreement, failure, or working under pressure."),
+            ("Fit & Motivation", "Ask why the interviewer should hire them or what makes them stand out."),
+            ("Closing", "Ask where they see themselves in 5 years and invite them to ask any questions.")
         ]
 
-    current_phase = phases[min(user_responses, len(phases) - 1)]
+    phase_idx = min(num_exchanges, len(phases) - 1)
+    phase_name, phase_instruction = phases[phase_idx]
 
-    # Construct prompt
+    # Difficulty-based question length control
+    if difficulty == 'Easy':
+        length_rule = "Keep your question very short — one sentence only. Friendly, simple, and conversational tone."
+    elif difficulty == 'Hard':
+        length_rule = "Your question can be detailed and probing. Include relevant context or constraints where needed."
+    else:  # Medium
+        length_rule = "Keep your question concise — 1 to 2 sentences. Clear and direct."
+
+    # For General interviews, role is irrelevant — treat as generic candidate
     if interview_type == 'Technical':
-        prompt = f"Act as a Senior Technical Recruiter for a {role} position. Difficulty: {difficulty}.\n"
-        prompt += f"Current Interview Phase: {current_phase}\n"
+        context_line = f"You are conducting a Technical interview for a '{role}' role. Difficulty: {difficulty}."
     else:
-        prompt = f"Act as an HR Manager for a General Mock Interview. Ignore any specific technical role. Focus on personality, communication, and behavior.\n"
-        prompt += f"Current Interview Phase: {current_phase}\n"
+        context_line = f"You are conducting a General (HR) interview. Difficulty: {difficulty}. Do NOT ask technical or role-specific questions."
 
-    prompt += "\nINSTRUCTIONS:\n"
-    prompt += "- Keep your questions SHORT BUT SWEET. No long-winded setup. One or two clear sentences max.\n"
-    prompt += "- Be professional and critical. If the previous answer was weak, politely point it out or ask a harder follow-up.\n"
-    prompt += "- NO MARKDOWN. Return only the direct text of the question.\n"
-    prompt += "- Ensure the question matches the current phase and moves the interview forward.\n"
-    
-    prompt += "\nInterview history so far:\n"
-    for msg in history:
-        sender = "Interviewer" if msg['role'] == 'bot' else "Candidate"
-        prompt += f"{sender}: {msg['text']}\n"
-    
-    prompt += f"\nGenerate exactly ONE concise question for the '{current_phase}' phase."
+    prompt = f"{context_line}\n"
+    prompt += f"Current Phase: {phase_name} — {phase_instruction}\n\n"
+    prompt += "STRICT RULES:\n"
+    prompt += f"- {length_rule}\n"
+    prompt += "- Stay exactly within the current phase. Do not jump ahead.\n"
+    prompt += "- NEVER repeat a question already present in the conversation history.\n"
+    prompt += "- If the candidate gave a weak or incorrect answer, briefly acknowledge it critically before asking the next question.\n"
+    prompt += "- Output ONLY the question text. No markdown, no labels, no preamble.\n\n"
+
+    if history:
+        prompt += "Conversation so far:\n"
+        for msg in history:
+            sender = "Interviewer" if msg['role'] == 'bot' else "Candidate"
+            prompt += f"{sender}: {msg['text']}\n"
+        prompt += "\n"
+
+    prompt += f"Now generate exactly ONE question for the '{phase_name}' phase. Ensure it is NOT a duplicate."
 
     try:
-        response = call_gemini_with_retry(model, prompt)
+        start_t = time.time()
+        response = call_gemini_with_retry(prompt)
+        duration = time.time() - start_t
         question = response.text.strip()
-        print(f"DEBUG: Generated question: {question}")
+        
+        # Advanced check against history to prevent repetition (even if phrasing varies)
+        bot_history = [msg['text'].lower().strip() for msg in history if msg['role'] == 'bot']
+        
+        is_repeat = False
+        new_q_lower = question.lower().strip()
+        new_q_words = set(new_q_lower.split())
+        
+        for old_q in bot_history:
+            old_q_words = set(old_q.split())
+            if not old_q_words: continue
+            
+            # Check for high word overlap (Jaccard similarity style)
+            intersection = new_q_words.intersection(old_q_words)
+            overlap_ratio = len(intersection) / len(old_q_words)
+            
+            if overlap_ratio > 0.6: # If 60% of words match, it's likely a repeat
+                is_repeat = True
+                break
+        
+        if is_repeat:
+            print(f"--- DEBUG: AI repeated a question pattern. Triggering fallback. ---")
+            question = get_fallback_question(interview_type, role, history)
+            
+        print(f"--- DEBUG: Question generated in {duration:.1f}s: {question} ---")
         return jsonify({"question": question})
     except Exception as e:
-        print("Error with Gemini:", str(e))
-        fallbacks = [
-            "Short and sweet: Could you tell me about a challenging technical problem you solved recently?",
-            "Can you briefly describe your most successful project?",
-            "What motivates you to work in this particular field?",
-            "How do you handle technical disagreements within a team?",
-            "Where do you see your career evolving in the next few years?"
-        ]
-        import random
-        return jsonify({"question": random.choice(fallbacks)})
+        print(f"--- FAILURE in api_next_question: {e} ---")
+        question = get_fallback_question(interview_type, role, history)
+        print(f"DEBUG: Using fallback question: {question}")
+        return jsonify({"question": question})
 
 # HOME & LANDING
 @app.route('/')
@@ -222,7 +327,8 @@ def interview_submit():
     if 'user' not in session:
         return redirect('/')
     
-    role = request.form.get('role', 'Software Engineer')
+    role = request.form.get('role', '')
+    interview_type = request.form.get('interview_type', 'Technical')
     duration = request.form.get('duration', '00:00')
     transcript_json = request.form.get('transcript', '[]')
     
@@ -232,47 +338,102 @@ def interview_submit():
         transcript = []
 
     # Default scores inside fallback
-    confidence = 50.0
-    correctness = 50.0
-    strategy = 50.0
-    score = 50.0
-    feedback = "Solid performance. Keep practicing to refine your delivery."
+    confidence = 0.0
+    correctness = 0.0
+    strategy = 0.0
+    score = 0.0
+    feedback = "No answer provided or captured. Please ensure your microphone is working and you participate in the interview."
 
-    if api_key and transcript:
+    # Pre-check for unanswered questions
+    user_msgs = [m['text'] for m in transcript if m['role'] == 'user']
+    actual_content = [m for m in user_msgs if "(No audible response recorded)" not in m and len(m.strip()) > 5]
+    
+    if not transcript or not actual_content:
+        # If no real answer was given, keep scores at 0
+        print("--- DEBUG: No actual content found in transcript. Score 0. ---")
+    elif api_keys:
         try:
-            model = genai.GenerativeModel('gemini-3.1-flash-lite-preview')
-            prompt = f"You are a mock interview evaluator. Critically analyze this transcript for a {role} role:\n\n"
+            print(f"--- Starting Evaluation [{interview_type}] ---")
+            start_eval_t = time.time()
+            eval_context = f"for a '{role}' Technical role" if (interview_type == 'Technical' and role) else "for a General (HR) interview"
+            prompt = f"You are a mock interview evaluator. Critically analyze this transcript {eval_context}:\n\n"
             for msg in transcript:
                 sender = "Interviewer" if msg['role'] == 'bot' else "Candidate"
                 prompt += f"{sender}: {msg['text']}\n"
-            
-            prompt += """\n\nEvaluate the interview and return a strict JSON response.
-Do NOT be overly positive. If the candidate's answers were generic, short, or had poor technical depth, reflect that in the score. 
-Provide 3-4 professional and HIGHLY SPECIFIC sentences of feedback addressing their actual words and technical gaps.
 
-JSON Structure:
+            prompt += """\n\nEvaluate the interview and return a strict JSON response.
+Do NOT be overly positive. If the candidate's answers were generic, short, or had poor depth, reflect that in the score.
+Provide 3-4 professional and HIGHLY SPECIFIC sentences referencing their actual words and gaps.
+
+JSON Structure (raw JSON only, no markdown):
 {
-  "correctness": <0-100 based on technical accuracy>,
-  "confidence": <0-100 based on delivery and conciseness>,
-  "strategy": <0-100 based on structure and pacing>,
-  "feedback_text": "<Custom, specific feedback summarizing strengths and specific technical areas to research>"
+  "correctness": <0-100, accuracy and depth of answers>,
+  "confidence": <0-100, delivery, clarity, and conciseness>,
+  "strategy": <0-100, structure, pacing, and use of examples>,
+  "feedback_text": "<Specific, honest feedback citing actual answers and areas to improve>"
 }"""
-            
-            response = call_gemini_with_retry(model, prompt)
+
+            # Use faster retry for evaluation too
+            response = call_gemini_with_retry(prompt, max_retries=3)
+            eval_duration = time.time() - start_eval_t
             output_text = response.text.replace("```json", "").replace("```", "").strip()
-            
-            print(f"DEBUG: Gemini raw output: {output_text}")
-            
+
+            print(f"DEBUG: Evaluation generated in {eval_duration:.1f}s.")
+
             evaluation = json.loads(output_text)
-            correctness = float(evaluation.get('correctness', 50))
-            confidence = float(evaluation.get('confidence', 50))
-            strategy = float(evaluation.get('strategy', 50))
+            correctness = float(evaluation.get('correctness', 0))
+            confidence = float(evaluation.get('confidence', 0))
+            strategy = float(evaluation.get('strategy', 0))
             feedback = evaluation.get('feedback_text', feedback)
             score = round((confidence + correctness + strategy) / 3, 2)
-            
+
         except Exception as e:
             print(f"Error during AI evaluation: {e}")
-            feedback = "The AI is currently highly active. Your scores have been calculated based on standard performance metrics. Great job completing the session!"
+            # --- Keyword-based Evaluation Fallback ---
+            matched_keywords = []
+            all_keywords = []
+            try:
+                data = QUESTIONS_CACHE
+                flat_transcript = " ".join([m.lower() for m in actual_content]).strip()
+                
+                if not flat_transcript or len(flat_transcript) < 10:
+                    feedback = "It seems we couldn't capture much of your response. Please ensure your microphone is working and you speak clearly."
+                    correctness, confidence, strategy, score = 0, 0, 0, 0
+                else:
+                    if interview_type == 'Technical':
+                        role_key = next((k for k in data.get('Technical', {}).keys() if k.lower() == role.lower()), 'Software Engineer')
+                        role_qs = data.get('Technical', {}).get(role_key, [])
+                        for q_obj in role_qs:
+                            all_keywords.extend([k.lower() for k in q_obj.get('keywords', [])])
+                    else:
+                        hr_qs = data.get('HR', [])
+                        for q_obj in hr_qs:
+                            all_keywords.extend([k.lower() for k in q_obj.get('keywords', [])])
+                    
+                    all_keywords = list(set(all_keywords))
+                    for kw in all_keywords:
+                        if kw in flat_transcript:
+                            matched_keywords.append(kw)
+                    
+                    match_count = len(matched_keywords)
+                    # Stricter scoring for fallback
+                    correctness = min(90.0, (match_count / 10) * 100) 
+                    if match_count == 0: correctness = 0.0
+                    
+                    # Ignore the length of placeholder text
+                    confidence = min(85.0, (len(flat_transcript) / 1000) * 100)
+                    strategy = 50.0 if match_count > 3 else 0.0
+                    
+                    score = round((confidence + correctness + strategy) / 3, 2)
+                    
+                    if score > 0:
+                        kw_str = ", ".join(matched_keywords[:6])
+                        feedback = f"AI Analysis (Local Fallback): You mentioned topics like '{kw_str}'. To improve, provide more detailed examples."
+                    else:
+                        feedback = "AI Analysis (Local Fallback): Your answers lacked the specific keywords for this role. Try to use more technical terminology."
+            except Exception as final_e:
+                print(f"Critical Fallback Failure: {final_e}")
+                feedback = f"Evaluation failed due to connectivity issues. Please try again later."
     
     date_str = datetime.datetime.now().strftime("%Y-%m-%d")
 

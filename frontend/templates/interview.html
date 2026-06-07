@@ -195,7 +195,7 @@
                 <h2>Select Your Role</h2>
                 <p style="color: #94a3b8;">Choose the style of your interview to begin.</p>
                 <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 20px;">
-                    <select id="typeSelect" style="flex: 1;" onchange="handleTypeChange()">
+                    <select id="typeSelect" style="flex: 1;" onchange="onTypeChange(this.value)">
                         <option value="Technical">Technical Interview</option>
                         <option value="General">General (HR) Interview</option>
                     </select>
@@ -205,16 +205,21 @@
                         <option value="Hard">Hard</option>
                     </select>
                 </div>
-                <div id="roleSelectLabel" style="text-align: left; font-size: 14px; color: #94a3b8; margin-bottom: 5px;">Job Role:</div>
-                <select id="roleSelect" style="width: 100%; margin-top: 0; transition: 0.3s;">
-                    <option value="Software Engineer">Software Engineer</option>
-                    <option value="Data Scientist">Data Scientist</option>
-                    <option value="Frontend Developer">Frontend Developer</option>
-                    <option value="Backend Developer">Backend Developer</option>
-                    <option value="Fullstack Developer">Fullstack Developer</option>
-                    <option value="DevOps Engineer">DevOps Engineer</option>
-                </select>
-                <button class="primary-btn" onclick="startInterviewSetup()" style="width: 100%; margin-top: 20px;">Start Realistic Session</button>
+                <div id="roleSelectWrapper" style="width: 100%;">
+                    <select id="roleSelect" style="width: 100%;">
+                        <option value="Software Engineer">Software Engineer</option>
+                        <option value="Data Scientist">Data Scientist</option>
+                        <option value="Frontend Developer">Frontend Developer</option>
+                        <option value="Backend Developer">Backend Developer</option>
+                        <option value="Full Stack Developer">Full Stack Developer</option>
+                        <option value="DevOps Engineer">DevOps Engineer</option>
+                        <option value="Mobile Developer">Mobile Developer</option>
+                        <option value="Cyber Security Analyst">Cyber Security Analyst</option>
+                        <option value="Machine Learning Engineer">Machine Learning Engineer</option>
+                    </select>
+                    <p id="roleNote" style="display:none; color:#6366f1; font-size:13px; margin-top: 6px; font-style:italic;">Role is not used in General (HR) interviews.</p>
+                </div>
+                <button class="primary-btn" onclick="startInterviewSetup()" style="width: 100%;">Start Realistic Session</button>
             </div>
 
             <!-- INTERVIEW UI -->
@@ -281,6 +286,7 @@
 
                 <form id="submitForm" action="/interview/submit" method="POST" style="display: none; margin-top: 20px;">
                     <input type="hidden" name="role" id="formRole">
+                    <input type="hidden" name="interview_type" id="formInterviewType">
                     <input type="hidden" name="duration" id="formDuration">
                     <input type="hidden" name="transcript" id="formTranscript">
                     <button type="submit" class="primary-btn" style="width: 100%;">Complete Interview & See
@@ -304,6 +310,21 @@
         let finalTranscriptBuffer = "";
         let interimTranscriptBuffer = "";
 
+        // Disable/enable role based on interview type
+        function onTypeChange(type) {
+            const roleSelect = document.getElementById('roleSelect');
+            const roleNote = document.getElementById('roleNote');
+            if (type === 'General') {
+                roleSelect.disabled = true;
+                roleSelect.style.opacity = '0.4';
+                roleNote.style.display = 'block';
+            } else {
+                roleSelect.disabled = false;
+                roleSelect.style.opacity = '1';
+                roleNote.style.display = 'none';
+            }
+        }
+
         // Elements
         const setupScreen = document.getElementById('setupScreen');
         const interviewScreen = document.getElementById('interviewScreen');
@@ -318,23 +339,6 @@
         const liveFillers = document.getElementById('liveFillers');
         const timerUI = document.getElementById('timer');
         const pauseBtn = document.getElementById('pauseBtn');
-        const typeSelect = document.getElementById('typeSelect');
-
-        function handleTypeChange() {
-            const roleSelect = document.getElementById('roleSelect');
-            const roleLabel = document.getElementById('roleSelectLabel');
-            if (typeSelect.value === 'General') {
-                roleSelect.disabled = true;
-                roleSelect.style.opacity = '0.5';
-                roleSelect.style.cursor = 'not-allowed';
-                roleLabel.style.opacity = '0.5';
-            } else {
-                roleSelect.disabled = false;
-                roleSelect.style.opacity = '1';
-                roleSelect.style.cursor = 'default';
-                roleLabel.style.opacity = '1';
-            }
-        }
 
         // Analytics
         let totalKeywordsMatched = 0;
@@ -360,11 +364,12 @@
             selectedRole = roleSelect.value;
             selectedDifficulty = document.getElementById('difficultySelect').value;
             selectedType = document.getElementById('typeSelect').value;
-            
+
             setupScreen.style.display = 'none';
             interviewScreen.style.display = 'block';
-            interviewTitle.innerText = "Interview: " + selectedRole + " (" + selectedType + ")";
-            document.getElementById('formRole').value = selectedRole;
+            interviewTitle.innerText = "Interview: " + (selectedType === 'Technical' ? selectedRole : 'General HR') + " (" + selectedType + ")";
+            document.getElementById('formRole').value = selectedType === 'Technical' ? selectedRole : '';
+            document.getElementById('formInterviewType').value = selectedType;
 
             timerInterval = setInterval(updateTimer, 1000);
 

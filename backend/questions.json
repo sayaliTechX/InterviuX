@@ -15,6 +15,30 @@
     {
       "question": "Where do you see yourself in five years?",
       "keywords": ["grow", "lead", "senior", "learning", "development", "contribute"]
+    },
+    {
+      "question": "Why do you want to work for this company specifically?",
+      "keywords": ["culture", "mission", "values", "product", "reputation", "fit"]
+    },
+    {
+      "question": "How do you handle conflict within a team?",
+      "keywords": ["listen", "empathy", "professionalism", "resolution", "compromise", "collaboration"]
+    },
+    {
+      "question": "Tell me about a time you failed and what you learned from it.",
+      "keywords": ["failure", "mistake", "learning", "reflection", "improvement", "growth"]
+    },
+    {
+      "question": "How do you prioritize your tasks when you have a lot of work?",
+      "keywords": ["prioritize", "deadline", "organized", "urgent", "important", "management"]
+    },
+    {
+      "question": "What kind of work environment do you thrive in?",
+      "keywords": ["teamwork", "remote", "dynamic", "supportive", "creative", "structured"]
+    },
+    {
+      "question": "How do you handle feedback and criticism?",
+      "keywords": ["listen", "improve", "thankful", "constructive", "grow", "open-minded"]
     }
   ],
   "Technical": {
@@ -30,6 +54,26 @@
       {
         "question": "Can you define what a REST API is and list some common HTTP methods?",
         "keywords": ["representational", "state", "transfer", "get", "post", "put", "delete", "stateless"]
+      },
+      {
+        "question": "What is the purpose of an Index in a database?",
+        "keywords": ["performance", "search", "speed", "b-tree", "query", "optimize"]
+      },
+      {
+        "question": "Explain the difference between a stack and a queue.",
+        "keywords": ["lifo", "fifo", "data structure", "push", "pop", "enqueue", "dequeue"]
+      },
+      {
+        "question": "What is your understanding of the SOLID principles?",
+        "keywords": ["single responsibility", "open closed", "liskov", "interface segregation", "dependency inversion"]
+      },
+      {
+        "question": "Explain the concept of Big O notation.",
+        "keywords": ["complexity", "time", "space", "algorithm", "growth", "performance"]
+      },
+      {
+        "question": "What is the difference between synchronous and asynchronous operations?",
+        "keywords": ["blocking", "non-blocking", "event loop", "callback", "promise", "await"]
       }
     ],
     "Data Scientist": [
@@ -40,6 +84,18 @@
       {
         "question": "What is overfitting in machine learning and how do you prevent it?",
         "keywords": ["memorize", "noise", "validation", "regularization", "dropout", "test set"]
+      },
+      {
+        "question": "What is a p-value and how do you interpret it?",
+        "keywords": ["statistical significance", "null hypothesis", "probability", "test", "result"]
+      },
+      {
+        "question": "Explain the Bias-Variance tradeoff.",
+        "keywords": ["underfitting", "overfitting", "error", "complexity", "balance"]
+      },
+      {
+        "question": "What is the purpose of Cross-Validation?",
+        "keywords": ["evaluation", "folding", "metrics", "test", "overfitting", "performance"]
       }
     ],
     "Frontend Developer": [
@@ -50,6 +106,130 @@
       {
         "question": "What are the key differences between React's State and Props?",
         "keywords": ["mutable", "immutable", "parent", "internal", "passed", "component"]
+      },
+      {
+        "question": "What is the DOM and how do modern frameworks optimize updates?",
+        "keywords": ["document object model", "virtual dom", "reconciliation", "diffing", "rendering"]
+      },
+      {
+        "question": "Explain the concept of Closures in JavaScript.",
+        "keywords": ["scope", "function", "lexical", "variable", "access", "closure"]
+      },
+      {
+        "question": "What is Responsive Design and what tools do you use for it?",
+        "keywords": ["media queries", "flexbox", "grid", "mobile-first", "viewport", "layout"]
+      }
+    ],
+    "Backend Developer": [
+      {
+        "question": "What is Database Normalization and why is it important?",
+        "keywords": ["redundancy", "integrity", "anomalies", "forms", "structure", "optimization"]
+      },
+      {
+        "question": "Explain the concept of Middleware in a web framework.",
+        "keywords": ["request", "response", "interceptor", "pipeline", "auth", "logging"]
+      },
+      {
+        "question": "What is the difference between SQL and NoSQL databases?",
+        "keywords": ["relational", "rigid", "flexible", "scaling", "schema", "document", "key-value"]
+      },
+      {
+        "question": "Explain Load Balancing and why it's used.",
+        "keywords": ["traffic", "distribution", "availabile", "scalability", "server", "gateway"]
+      },
+      {
+        "question": "What is Caching and list some strategies.",
+        "keywords": ["performance", "redis", "memcached", "write-through", "ttls", "cache"]
+      }
+    ],
+    "Full Stack Developer": [
+      {
+        "question": "Describe the flow of data from a user clicking a button to a database update and back.",
+        "keywords": ["event", "request", "api", "controller", "service", "query", "state"]
+      },
+      {
+        "question": "What is the difference between client-side rendering and server-side rendering?",
+        "keywords": ["performance", "seo", "browser", "hydro", "initial load", "ux"]
+      },
+      {
+        "question": "How do you handle authentication and authorization in a web app?",
+        "keywords": ["jwt", "sessions", "tokens", "roles", "permissions", "oauth"]
+      },
+      {
+        "question": "What are WebSockets and when would you use them?",
+        "keywords": ["real-time", "duplex", "bi-directional", "connection", "chat", "live"]
+      }
+    ],
+    "Mobile Developer": [
+      {
+        "question": "Describe the lifecycle of a mobile application screen.",
+        "keywords": ["create", "start", "resume", "pause", "stop", "destroy", "orientation"]
+      },
+      {
+        "question": "What is the difference between native and cross-platform development?",
+        "keywords": ["performance", "flutter", "react native", "swift", "kotlin", "codebase"]
+      },
+      {
+        "question": "How do you handle data persistence on mobile devices?",
+        "keywords": ["sqlite", "core data", "shared preferences", "room", "local storage"]
+      },
+      {
+        "question": "Explain the concept of Deep Linking.",
+        "keywords": ["url", "navigation", "intent", "app", "redirect", "scheme"]
+      }
+    ],
+    "DevOps Engineer": [
+      {
+        "question": "Explain the concept of Continuous Integration and Continuous Deployment (CI/CD).",
+        "keywords": ["pipeline", "automation", "jenkins", "github actions", "deploy", "integration"]
+      },
+      {
+        "question": "What is Infrastructure as Code (IaC) and why is it useful?",
+        "keywords": ["terraform", "ansible", "cloudformation", "automation", "version control", "infrastructure"]
+      },
+      {
+        "question": "How do Docker and Kubernetes work together in a production environment?",
+        "keywords": ["container", "orchestration", "pods", "scaling", "cluster", "image"]
+      },
+      {
+        "question": "Explain the difference between horizontal and vertical scaling.",
+        "keywords": ["instances", "resources", "cpu", "ram", "load balancer", "capacity"]
+      }
+    ],
+    "Cyber Security Analyst": [
+      {
+        "question": "Explain the Triple A (AAA) framework in security.",
+        "keywords": ["authentication", "authorization", "accounting", "access", "control", "identity"]
+      },
+      {
+        "question": "What is the difference between Vulnerability Scanning and Penetration Testing?",
+        "keywords": ["automated", "manual", "exploit", "audit", "reconnaissance", "security"]
+      },
+      {
+        "question": "Can you describe a common type of cyber attack and how to prevent it?",
+        "keywords": ["phishing", "ddos", "sql injection", "cross-site scripting", "firewall", "encryption"]
+      },
+      {
+        "question": "What is the role of a SOC (Security Operations Center)?",
+        "keywords": ["monitor", "incident", "response", "threat", "analysis", "detection"]
+      }
+    ],
+    "Machine Learning Engineer": [
+      {
+        "question": "Explain the difference between a Random Forest and Gradient Boosting.",
+        "keywords": ["bagging", "boosting", "ensemble", "decision trees", "parallel", "sequential"]
+      },
+      {
+        "question": "What is the 'curse of dimensionality' in machine learning?",
+        "keywords": ["features", "sparse", "distance", "overfitting", "dimension", "reduction"]
+      },
+      {
+        "question": "How do you evaluate the performance of a classification model?",
+        "keywords": ["accuracy", "precision", "recall", "f1-score", "confusion matrix", "auc-roc"]
+      },
+      {
+        "question": "Explain how a Neural Network learns through backpropagation.",
+        "keywords": ["gradient", "descent", "weights", "error", "activation function", "propagation"]
       }
     ]
   }
